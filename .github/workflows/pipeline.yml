@@ -1,0 +1,81 @@
+name: Playwright
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    name: Collect versions and test list
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.66.0-noble
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Show versions
+        run: |
+          node --version
+          npm --version
+          npx playwright --version
+
+      - name: Collect test list
+        run: npx playwright test --project=chromium --list > tests-list.txt
+        env:
+          STUDENT_NAME: ${{ secrets.STUDENT_NAME }}
+          STUDENT_GROUP: ${{ secrets.STUDENT_GROUP }}
+
+      - name: Print test list
+        run: cat tests-list.txt
+
+      - name: Verify T01-T06 are present
+        shell: bash
+        run: |
+          set -eu
+          for id in 01 02 03 04 05 06; do
+            if ! grep -Eq "(TC-${id}|T${id})" tests-list.txt; then
+              echo "::error::Test T${id}/TC-${id} was not found"
+              exit 1
+            fi
+          done
+
+      - name: Upload test list
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tests-list
+          path: tests-list.txt
+          retention-days: 7
+
+  e2e:
+    name: Run Playwright tests
+    needs: collect
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.66.0-noble
+
+    concurrency:
+      group: store
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Chromium tests
+        run: npx playwright test --project=chromium --reporter=list
+        env:
+          STUDENT_NAME: ${{ secrets.STUDENT_NAME }}
+          STUDENT_GROUP: ${{ secrets.STUDENT_GROUP }}

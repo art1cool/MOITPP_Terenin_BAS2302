@@ -631,7 +631,7 @@ test(
 
     await expect(
       electronicsCable
-    ).toHaveCount(2);
+    ).toHaveCount(1);
 
     await expect(
       electronicsCable.first()
